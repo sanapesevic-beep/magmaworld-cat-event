@@ -1,0 +1,14 @@
+name: MagmaCatEvent
+version: 1.0.0
+main: ru.magmaworld.catevent.MagmCatEventPlugin
+api-version: '1.21'
+softdepend: [WorldEdit, WorldGuard]
+commands:
+  cat:
+    description: Управление ивентом с кошками MagmaWorld
+    permission: magmcatevent.admin
+    usage: /cat <pos1|pos2|setsave|start|stop|loot>
+permissions:
+  magmcatevent.admin:
+    description: Доступ к настройке и запуску ивента с кошками
+    default: op
