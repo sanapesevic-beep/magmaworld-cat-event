@@ -1,8 +1,10 @@
 package ru.magmaworld.catevent;
 
 import org.bukkit.Location;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
@@ -33,13 +35,15 @@ public class LootManager {
         }
         load();
     }
-     public void load() {
+
+    public void load() {
         for (CatType type : CatType.values()) {
             List<LootEntry> list = lootTable.get(type);
             list.clear();
             String path = type.name();
-            if (!yaml.contains(path)) continue;
-            for (String key : yaml.getConfigurationSection(path).getKeys(false)) {
+            ConfigurationSection section = yaml.getConfigurationSection(path);
+            if (section == null) continue;
+            for (String key : section.getKeys(false)) {
                 ItemStack item = yaml.getItemStack(path + "." + key + ".item");
                 int chance = yaml.getInt(path + "." + key + ".chance", 50);
                 if (item != null) {
@@ -75,11 +79,32 @@ public class LootManager {
     }
 
     public void dropLoot(CatType type, Location location) {
-        if (location.getWorld() == null) return;
-        for (LootEntry entry : lootTable.get(type)) {
+        if (location == null || location.getWorld() == null) return;
+        List<LootEntry> entries = lootTable.get(type);
+        if (entries == null || entries.isEmpty()) return;
+
+        int targetCount = getTargetCount(type);
+        List<LootEntry> shuffled = new ArrayList<>(entries);
+        Collections.shuffle(shuffled, ThreadLocalRandom.current());
+
+        int dropped = 0;
+        for (LootEntry entry : shuffled) {
+            if (dropped >= targetCount) break;
+            if (entry.item == null) continue;
             if (ThreadLocalRandom.current().nextInt(100) < entry.chance) {
                 location.getWorld().dropItemNaturally(location, entry.item.clone());
+                dropped++;
             }
         }
+    }
+
+    private int getTargetCount(CatType type) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        return switch (type) {
+            case COMMON -> rng.nextInt(2, 6); // 2..5
+            case RARE -> rng.nextInt(3, 6);   // 3..5
+            case BOSS -> 20;                  // до 20 разных записей
+            default -> 1;
+        };
     }
 }
