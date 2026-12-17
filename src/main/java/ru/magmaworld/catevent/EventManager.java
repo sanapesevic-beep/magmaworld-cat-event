@@ -40,6 +40,10 @@ public class EventManager {
         return state;
     }
 
+    public boolean isBoss(UUID entityId) {
+        return entityId != null && entityId.equals(bossId);
+    }
+
     public boolean startEvent(Player admin) {
         if (!arenaManager.hasSavedArena()) {
             admin.sendMessage("§cСначала сохрани постройку через /cat pos1, /cat pos2 и /cat setsave.");
@@ -77,7 +81,8 @@ public class EventManager {
             Bukkit.broadcastMessage("§6[MagmaWorld] §aИвент с кошками активирован! Начался Этап 1.");
         }
     }
-     private void startLoop() {
+
+    private void startLoop() {
         mainTask = new BukkitRunnable() {
             @Override
             public void run() {
@@ -121,11 +126,12 @@ public class EventManager {
                             secondsLeft = 600;
                             bossBar.setColor(BarColor.PURPLE);
                             spawnBossCat();
+                            updateBossHealthDisplay();
                             Bukkit.broadcastMessage("§6[MagmaWorld] §5Этап 3! Появилась Кошка-Босс (500 HP)!");
                         }
                     }
                     case BOSS -> {
-                        updateBar("§5Этап 3: Кошка-Босс | Осталось: " + fmtTime(secondsLeft), 1.0);
+                        updateBossHealthDisplay();
                         if (secondsLeft <= 0) {
                             Bukkit.broadcastMessage("§6[MagmaWorld] §7Время босса вышло — ивент завершён.");
                             stopEvent();
@@ -142,6 +148,35 @@ public class EventManager {
                 }
             }
         }.runTaskTimer(MagmCatEventPlugin.getInstance(), 20L, 20L);
+    }
+
+    public void onBossDamaged(UUID entityId) {
+        if (isBoss(entityId) && state == State.BOSS) {
+            Bukkit.getScheduler().runTask(MagmCatEventPlugin.getInstance(), this::updateBossHealthDisplay);
+        }
+    }
+
+    private void updateBossHealthDisplay() {
+        if (bossId == null) {
+            updateBar("§5Этап 3: Кошка-Босс | Осталось: " + fmtTime(secondsLeft), 0.0);
+            return;
+        }
+        Entity ent = Bukkit.getEntity(bossId);
+        if (!(ent instanceof Cat boss) || boss.isDead()) {
+            return;
+        }
+        double maxHp = CatType.BOSS.getMaxHealth();
+        AttributeInstance attr = boss.getAttribute(Attribute.MAX_HEALTH);
+        if (attr != null && attr.getBaseValue() > 0) {
+            maxHp = attr.getBaseValue();
+        }
+        double hp = Math.max(0.0, boss.getHealth());
+        double ratio = Math.max(0.0, Math.min(1.0, hp / maxHp));
+        int hpRounded = (int) Math.ceil(hp);
+        int maxRounded = (int) Math.round(maxHp);
+
+        boss.setCustomName("§5§lКОШКА-БОСС §d(" + hpRounded + "/" + maxRounded + " HP)");
+        updateBar("§5Босс: " + hpRounded + "/" + maxRounded + " HP | " + fmtTime(secondsLeft), ratio);
     }
 
     private void spawnRegularCat(boolean rareChance) {
@@ -173,7 +208,7 @@ public class EventManager {
         if (center == null || center.getWorld() == null) return;
         Cat boss = center.getWorld().spawn(center.clone().add(0, 0.5, 0), Cat.class, c -> {
             c.setCatType(CatType.BOSS.getBukkitType());
-            c.setCustomName("§5§lКОШКА-БОСС §d(500 HP)");
+            c.setCustomName("§5§lКОШКА-БОСС §d(500/500 HP)");
             c.setCustomNameVisible(true);
             AttributeInstance maxHp = c.getAttribute(Attribute.MAX_HEALTH);
             if (maxHp != null) {
@@ -253,4 +288,6 @@ public class EventManager {
         spawnedCats.clear();
         arenaManager.cleanup();
     }
-  }
+                                }
+}
+                                              
