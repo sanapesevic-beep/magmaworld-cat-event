@@ -5,6 +5,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
@@ -93,7 +94,8 @@ public class ArenaManager {
         p.sendMessage("§aПостройка сохранена (" + sizeX + "x" + sizeY + "x" + sizeZ + ").");
         return true;
     }
-      public void loadArena() {
+
+    public void loadArena() {
         savedArena.clear();
         sizeX = yaml.getInt("sizeX", 0);
         sizeY = yaml.getInt("sizeY", 0);
@@ -147,5 +149,61 @@ public class ArenaManager {
         int oy = activeOrigin.getBlockY();
         int oz = activeOrigin.getBlockZ();
 
-        for (int x = ox; x < ox + sizeX;
-             
+        for (int x = ox; x < ox + sizeX; x++) {
+            for (int y = oy; y < oy + sizeY; y++) {
+                for (int z = oz; z < oz + sizeZ; z++) {
+                    Location loc = new Location(w, x, y, z);
+                    originalBlocks.put(loc, w.getBlockAt(x, y, z).getBlockData().clone());
+                }
+            }
+        }
+        for (BlockEntry entry : savedArena) {
+            w.getBlockAt(ox + entry.dx, oy + entry.dy, oz + entry.dz).setBlockData(entry.data.clone(), false);
+        }
+        return true;
+    }
+
+    public void cleanup() {
+        if (activeOrigin == null || activeOrigin.getWorld() == null) return;
+        World w = activeOrigin.getWorld();
+
+        for (Map.Entry<Location, BlockData> entry : originalBlocks.entrySet()) {
+            Block b = entry.getKey().getBlock();
+            b.setBlockData(entry.getValue().clone(), false);
+        }
+
+        for (Player p : w.getPlayers()) {
+            if (isInsideArena(p.getLocation())) {
+                Block feet = p.getLocation().getBlock();
+                Block head = feet.getRelative(0, 1, 0);
+                if (!feet.isPassable() || !head.isPassable()) {
+                    int topY = w.getHighestBlockYAt(feet.getX(), feet.getZ()) + 1;
+                    p.teleport(new Location(w, p.getLocation().getX(), topY, p.getLocation().getZ()));
+                }
+            }
+        }
+
+        originalBlocks.clear();
+        activeOrigin = null;
+    }
+
+    public boolean isInsideArena(Location loc) {
+        if (activeOrigin == null || loc.getWorld() != activeOrigin.getWorld()) return false;
+        int x = loc.getBlockX(), y = loc.getBlockY(), z = loc.getBlockZ();
+        int ox = activeOrigin.getBlockX(), oy = activeOrigin.getBlockY(), oz = activeOrigin.getBlockZ();
+        return x >= ox && x < ox + sizeX && y >= oy && y < oy + sizeY + 4 && z >= oz && z < oz + sizeZ;
+    }
+
+    public Location getCenter() {
+        if (activeOrigin == null) return null;
+        return activeOrigin.clone().add(sizeX / 2.0, 1.0, sizeZ / 2.0);
+    }
+
+    public Location getActiveOrigin() {
+        return activeOrigin;
+    }
+
+    private String fmt(Location l) {
+        return l.getBlockX() + ", " + l.getBlockY() + ", " + l.getBlockZ();
+    }
+}
