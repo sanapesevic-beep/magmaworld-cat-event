@@ -1,0 +1,7 @@
+# Настройки MagmaWorld Cat Event
+event:
+  wait-seconds: 30
+  stage-seconds: 60
+  loot-despawn-seconds: 120
+  boss-health: 500.0
+  
