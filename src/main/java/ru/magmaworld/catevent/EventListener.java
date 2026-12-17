@@ -9,6 +9,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -51,7 +52,8 @@ public class EventListener implements Listener {
             e.getPlayer().sendMessage("§cВо время ивента ставить блоки нельзя.");
         }
     }
-     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent e) {
         if (eventManager.getState() == EventManager.State.IDLE) return;
         Iterator<Block> it = e.blockList().iterator();
@@ -80,6 +82,14 @@ public class EventListener implements Listener {
             if (arenaManager.isInsideArena(e.getEntity().getLocation())) {
                 e.setCancelled(false);
             }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEventEntityDamage(EntityDamageEvent e) {
+        if (eventManager.getState() == EventManager.State.IDLE) return;
+        if (eventManager.isBoss(e.getEntity().getUniqueId())) {
+            eventManager.onBossDamaged(e.getEntity().getUniqueId());
         }
     }
 
