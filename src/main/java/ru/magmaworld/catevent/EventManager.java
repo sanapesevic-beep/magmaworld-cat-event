@@ -80,8 +80,6 @@ public class EventManager {
         bossBar.setColor(BarColor.YELLOW);
         bossBar.setTitle("§eИвент с кошками | Ожидание игрока: 15:00");
         bossBar.setProgress(1.0);
-        Bukkit.broadcastMessage("§6[MagmaWorld] §eИвент с кошками открыт! Координаты: §f"
-                + coords + " §e(15 мин до закрытия).");
         startLoop();
         return true;
     }
@@ -303,5 +301,4 @@ public class EventManager {
         spawnedCats.clear();
         arenaManager.cleanup();
     }
-                                  }
-    
+}
