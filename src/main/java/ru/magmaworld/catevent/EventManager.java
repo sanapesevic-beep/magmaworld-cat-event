@@ -48,15 +48,23 @@ public class EventManager {
         return entityId != null && (spawnedCats.contains(entityId) || entityId.equals(bossId));
     }
 
+    private void sendNotice(Player admin, String message) {
+        if (admin != null) {
+            admin.sendMessage(message);
+        } else {
+            Bukkit.getLogger().info(ChatColor.stripColor(message));
+        }
+    }
+
     public boolean startEvent(Player admin) {
         if (!arenaManager.hasSavedArena()) {
-            admin.sendMessage("§cСначала сохрани постройку через /cat pos1, /cat pos2 и /cat setsave.");
+            sendNotice(admin, "§cСначала сохрани постройку через /cat pos1, /cat pos2 и /cat setsave.");
             return false;
         }
         World world = Bukkit.getWorlds().get(0);
         Location origin = arenaManager.pickEventOrigin(world);
         if (!arenaManager.spawnArena(origin)) {
-            admin.sendMessage("§cНе удалось поставить арену.");
+            sendNotice(admin, "§cНе удалось поставить арену.");
             return false;
         }
         stopTasks();
@@ -65,12 +73,15 @@ public class EventManager {
         state = State.WAITING;
         secondsLeft = 15 * 60;
         spawnCounter = 0;
+
+        String coords = origin.getBlockX() + ", " + origin.getBlockY() + ", " + origin.getBlockZ();
+        System.setProperty("magmaevents.last_coords", coords);
+
         bossBar.setColor(BarColor.YELLOW);
         bossBar.setTitle("§eИвент с кошками | Ожидание игрока: 15:00");
         bossBar.setProgress(1.0);
         Bukkit.broadcastMessage("§6[MagmaWorld] §eИвент с кошками открыт! Координаты: §f"
-                + origin.getBlockX() + ", " + origin.getBlockY() + ", " + origin.getBlockZ()
-                + " §e(15 мин до закрытия).");
+                + coords + " §e(15 мин до закрытия).");
         startLoop();
         return true;
     }
@@ -292,5 +303,5 @@ public class EventManager {
         spawnedCats.clear();
         arenaManager.cleanup();
     }
-                }
-  
+                                  }
+    
