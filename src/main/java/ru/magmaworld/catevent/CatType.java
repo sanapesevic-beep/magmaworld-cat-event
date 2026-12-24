@@ -19,8 +19,19 @@ public enum CatType {
         this.maxHealth = maxHealth;
     }
 
-    public String getTitle() { return title; }
-    public Cat.Type getBukkitType() { return bukkitType; }
-    public double getScale() { return scale; }
-    public double getMaxHealth() { return maxHealth; }
+    public String getTitle() {
+        return title;
+    }
+
+    public Cat.Type getBukkitType() {
+        return bukkitType;
+    }
+
+    public double getScale() {
+        return scale;
+    }
+
+    public double getMaxHealth() {
+        return maxHealth;
+    }
 }
