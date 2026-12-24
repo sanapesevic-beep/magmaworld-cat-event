@@ -1,7 +1,18 @@
-# Настройки MagmaWorld Cat Event
 event:
   wait-seconds: 30
   stage-seconds: 60
   loot-despawn-seconds: 120
   boss-health: 500.0
+
+arena:
+  region-size: 50
+  rollback-down: 8
+  rollback-up: 16
+  spawn-min-radius: 200
+  spawn-max-radius: 1500
+
+stages:
+  stage-1-type: "COMMON"
+  stage-2-type: "RARE"
+  stage-3-type: "BOSS"
   
