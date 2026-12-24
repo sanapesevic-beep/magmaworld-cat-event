@@ -22,7 +22,7 @@ public class EventManager {
     private final ArenaManager arenaManager;
     private final LootManager lootManager;
     private final BossBar bossBar;
-    private final Set<UUID> spawnedCats = new HashSet<>();
+    private final Map<UUID, CatType> spawnedCatTypes = new HashMap<>();
 
     private State state = State.IDLE;
     private UUID bossId;
@@ -45,7 +45,7 @@ public class EventManager {
     }
 
     public boolean isEventEntity(UUID entityId) {
-        return entityId != null && (spawnedCats.contains(entityId) || entityId.equals(bossId));
+        return entityId != null && (spawnedCatTypes.containsKey(entityId) || entityId.equals(bossId));
     }
 
     private void sendNotice(Player admin, String message) {
@@ -68,7 +68,7 @@ public class EventManager {
             return false;
         }
         stopTasks();
-        spawnedCats.clear();
+        spawnedCatTypes.clear();
         bossId = null;
         state = State.WAITING;
         secondsLeft = 15 * 60;
@@ -117,7 +117,7 @@ public class EventManager {
                     case STAGE_1 -> {
                         spawnCounter++;
                         if (spawnCounter % 10 == 0) {
-                            spawnRegularCat(false);
+                            spawnCat(CatType.COMMON);
                         }
                         updateBar("§aЭтап 1 (Обычные кошки) | " + fmtTime(secondsLeft), Math.max(0.0, secondsLeft / 120.0));
                         if (secondsLeft <= 0) {
@@ -125,15 +125,15 @@ public class EventManager {
                             secondsLeft = 60;
                             spawnCounter = 0;
                             bossBar.setColor(BarColor.RED);
-                            Bukkit.broadcastMessage("§6[MagmaWorld] §cЭтап 2! Кошки спавнятся в 2 раза быстрее!");
+                            Bukkit.broadcastMessage("§6[MagmaWorld] §cЭтап 2! Появляются только редкие кошки!");
                         }
                     }
                     case STAGE_2 -> {
                         spawnCounter++;
                         if (spawnCounter % 5 == 0) {
-                            spawnRegularCat(true);
+                            spawnCat(CatType.RARE);
                         }
-                        updateBar("§cЭтап 2 (Усиленный спавн) | " + fmtTime(secondsLeft), Math.max(0.0, secondsLeft / 60.0));
+                        updateBar("§cЭтап 2 (Редкие кошки) | " + fmtTime(secondsLeft), Math.max(0.0, secondsLeft / 60.0));
                         if (secondsLeft <= 0) {
                             state = State.BOSS;
                             secondsLeft = 600;
@@ -192,13 +192,12 @@ public class EventManager {
         updateBar("§5Босс: " + hpRounded + "/" + maxRounded + " HP | " + fmtTime(secondsLeft), ratio);
     }
 
-    private void spawnRegularCat(boolean rareChance) {
+    private void spawnCat(CatType type) {
         Location center = arenaManager.getCenter();
         if (center == null || center.getWorld() == null) return;
-        double ox = ThreadLocalRandom.current().nextDouble(-7.0, 7.0);
-        double oz = ThreadLocalRandom.current().nextDouble(-7.0, 7.0);
+        double ox = ThreadLocalRandom.current().nextDouble(-12.0, 12.0);
+        double oz = ThreadLocalRandom.current().nextDouble(-12.0, 12.0);
         Location loc = center.clone().add(ox, 0.5, oz);
-        CatType type = (rareChance && ThreadLocalRandom.current().nextInt(100) < 35) ? CatType.RARE : CatType.COMMON;
         Cat cat = center.getWorld().spawn(loc, Cat.class, c -> {
             c.setCatType(type.getBukkitType());
             c.setCustomName("§f" + type.getTitle());
@@ -213,7 +212,7 @@ public class EventManager {
                 scale.setBaseValue(type.getScale());
             }
         });
-        spawnedCats.add(cat.getUniqueId());
+        spawnedCatTypes.put(cat.getUniqueId(), type);
     }
 
     private void spawnBossCat() {
@@ -234,11 +233,12 @@ public class EventManager {
             }
         });
         bossId = boss.getUniqueId();
-        spawnedCats.add(bossId);
+        spawnedCatTypes.put(bossId, CatType.BOSS);
     }
 
     public boolean onEntityDeath(UUID entityId, Location deathLoc) {
-        if (!spawnedCats.remove(entityId)) return false;
+        CatType type = spawnedCatTypes.remove(entityId);
+        if (type == null) return false;
         if (entityId.equals(bossId)) {
             bossId = null;
             lootManager.dropLoot(CatType.BOSS, deathLoc);
@@ -249,7 +249,6 @@ public class EventManager {
                 Bukkit.broadcastMessage("§6[MagmaWorld] §aКошка-Босс повержена! У вас есть 2 минуты на сбор лута.");
             }
         } else {
-            CatType type = ThreadLocalRandom.current().nextInt(100) < 35 ? CatType.RARE : CatType.COMMON;
             lootManager.dropLoot(type, deathLoc);
         }
         return true;
@@ -294,11 +293,11 @@ public class EventManager {
         state = State.IDLE;
         bossId = null;
         bossBar.removeAll();
-        for (UUID id : spawnedCats) {
+        for (UUID id : spawnedCatTypes.keySet()) {
             Entity ent = Bukkit.getEntity(id);
             if (ent != null) ent.remove();
         }
-        spawnedCats.clear();
+        spawnedCatTypes.clear();
         arenaManager.cleanup();
     }
 }
