@@ -12,6 +12,10 @@ import java.util.*;
 
 public class ArenaManager {
 
+    private static final int REGION_HALF = 25; // 50x50 по X и Z вокруг центра
+    private static final int ROLLBACK_DOWN = 8;
+    private static final int ROLLBACK_UP = 16;
+
     private final Map<UUID, Location> pos1 = new HashMap<>();
     private final Map<UUID, Location> pos2 = new HashMap<>();
     private final List<BlockEntry> savedArena = new ArrayList<>();
@@ -120,23 +124,33 @@ public class ArenaManager {
     }
 
     public Location pickEventOrigin(World world) {
+        Random rnd = new Random();
         for (int attempt = 0; attempt < 40; attempt++) {
-            int x = randomCoord();
-            int z = randomCoord();
+            int absX = 200 + rnd.nextInt(1301);
+            int absZ = 200 + rnd.nextInt(1301);
+            int x = rnd.nextBoolean() ? absX : -absX;
+            int z = rnd.nextBoolean() ? absZ : -absZ;
             int y = world.getHighestBlockYAt(x, z) + 1;
             Material ground = world.getBlockAt(x, y - 1, z).getType();
             if (ground != Material.WATER && ground != Material.LAVA && y > 0 && y < world.getMaxHeight() - sizeY - 2) {
                 return new Location(world, x, y, z);
             }
         }
-        int x = randomCoord();
-        int z = randomCoord();
+        int absX = 200 + rnd.nextInt(1301);
+        int absZ = 200 + rnd.nextInt(1301);
+        int x = rnd.nextBoolean() ? absX : -absX;
+        int z = rnd.nextBoolean() ? absZ : -absZ;
         return new Location(world, x, world.getHighestBlockYAt(x, z) + 1, z);
     }
 
-    private int randomCoord() {
-        int abs = 200 + new Random().nextInt(1301);
-        return new Random().nextBoolean() ? abs : -abs;
+    public Location getRegionCenter() {
+        if (activeOrigin == null) return null;
+        return new Location(
+                activeOrigin.getWorld(),
+                activeOrigin.getBlockX() + sizeX / 2.0,
+                activeOrigin.getBlockY() + 1.0,
+                activeOrigin.getBlockZ() + sizeZ / 2.0
+        );
     }
 
     public boolean spawnArena(Location origin) {
@@ -144,19 +158,28 @@ public class ArenaManager {
         cleanup();
         activeOrigin = origin.getBlock().getLocation();
         originalBlocks.clear();
-        World w = activeOrigin.getWorld();
-        int ox = activeOrigin.getBlockX();
-        int oy = activeOrigin.getBlockY();
-        int oz = activeOrigin.getBlockZ();
 
-        for (int x = ox; x < ox + sizeX; x++) {
-            for (int y = oy; y < oy + sizeY; y++) {
-                for (int z = oz; z < oz + sizeZ; z++) {
+        World w = activeOrigin.getWorld();
+        Location center = getRegionCenter();
+        int cx = center.getBlockX();
+        int cy = center.getBlockY();
+        int cz = center.getBlockZ();
+
+        int minY = Math.max(w.getMinHeight(), cy - ROLLBACK_DOWN);
+        int maxY = Math.min(w.getMaxHeight() - 1, cy + ROLLBACK_UP);
+
+        for (int x = cx - REGION_HALF; x < cx + REGION_HALF; x++) {
+            for (int z = cz - REGION_HALF; z < cz + REGION_HALF; z++) {
+                for (int y = minY; y <= maxY; y++) {
                     Location loc = new Location(w, x, y, z);
                     originalBlocks.put(loc, w.getBlockAt(x, y, z).getBlockData().clone());
                 }
             }
         }
+
+        int ox = activeOrigin.getBlockX();
+        int oy = activeOrigin.getBlockY();
+        int oz = activeOrigin.getBlockZ();
         for (BlockEntry entry : savedArena) {
             w.getBlockAt(ox + entry.dx, oy + entry.dy, oz + entry.dz).setBlockData(entry.data.clone(), false);
         }
@@ -169,7 +192,9 @@ public class ArenaManager {
 
         for (Map.Entry<Location, BlockData> entry : originalBlocks.entrySet()) {
             Block b = entry.getKey().getBlock();
-            b.setBlockData(entry.getValue().clone(), false);
+            if (!b.getBlockData().equals(entry.getValue())) {
+                b.setBlockData(entry.getValue().clone(), false);
+            }
         }
 
         for (Player p : w.getPlayers()) {
@@ -188,15 +213,22 @@ public class ArenaManager {
     }
 
     public boolean isInsideArena(Location loc) {
-        if (activeOrigin == null || loc.getWorld() != activeOrigin.getWorld()) return false;
-        int x = loc.getBlockX(), y = loc.getBlockY(), z = loc.getBlockZ();
-        int ox = activeOrigin.getBlockX(), oy = activeOrigin.getBlockY(), oz = activeOrigin.getBlockZ();
-        return x >= ox && x < ox + sizeX && y >= oy && y < oy + sizeY + 4 && z >= oz && z < oz + sizeZ;
+        Location center = getRegionCenter();
+        if (center == null || loc.getWorld() != center.getWorld()) return false;
+        int cx = center.getBlockX();
+        int cy = center.getBlockY();
+        int cz = center.getBlockZ();
+        int x = loc.getBlockX();
+        int y = loc.getBlockY();
+        int z = loc.getBlockZ();
+
+        return x >= cx - REGION_HALF && x < cx + REGION_HALF
+                && z >= cz - REGION_HALF && z < cz + REGION_HALF
+                && y >= cy - ROLLBACK_DOWN && y <= cy + ROLLBACK_UP;
     }
 
     public Location getCenter() {
-        if (activeOrigin == null) return null;
-        return activeOrigin.clone().add(sizeX / 2.0, 1.0, sizeZ / 2.0);
+        return getRegionCenter();
     }
 
     public Location getActiveOrigin() {
